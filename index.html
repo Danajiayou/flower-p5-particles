@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F Flower Particle Motion</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #06101c;
+      --panel: rgba(8, 18, 32, 0.58);
+      --line: rgba(179, 214, 255, 0.18);
+      --text: rgba(232, 241, 255, 0.92);
+      --muted: rgba(183, 202, 232, 0.7);
+      --button: rgba(255, 255, 255, 0.07);
+      --button-hover: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(88, 123, 191, 0.16), transparent 36%),
+        radial-gradient(circle at 12% 88%, rgba(87, 168, 255, 0.12), transparent 28%),
+        linear-gradient(180deg, #07111d 0%, #03070d 100%);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .hud,
+    .controls {
+      position: fixed;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.26);
+    }
+
+    .hud {
+      left: 20px;
+      top: 20px;
+      max-width: min(380px, calc(100vw - 40px));
+      padding: 14px 16px;
+      pointer-events: none;
+    }
+
+    .hud h1 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .hud p,
+    .controls p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.58;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(240, 246, 255, 0.75);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      left: 20px;
+      bottom: 20px;
+      width: min(360px, calc(100vw - 40px));
+      padding: 14px 16px;
+      pointer-events: auto;
+    }
+
+    .controls h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(240, 246, 255, 0.9);
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .controls button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      background: var(--button);
+      color: var(--text);
+      padding: 10px 14px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease, border-color 160ms ease;
+    }
+
+    .controls button:hover {
+      background: var(--button-hover);
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .controls button:active {
+      transform: translateY(0);
+    }
+
+    .notice {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: min(360px, calc(100vw - 40px));
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 217, 163, 0.24);
+      border-radius: 16px;
+      background: rgba(38, 22, 6, 0.82);
+      color: rgba(255, 233, 198, 0.9);
+      font-size: 12px;
+      line-height: 1.55;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
+    }
+
+    #audio-source {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      .hud,
+      .controls {
+        left: 12px;
+        width: min(360px, calc(100vw - 24px));
+      }
+
+      .hud {
+        top: 12px;
+        padding: 12px 14px;
+      }
+
+      .controls {
+        bottom: 12px;
+        padding: 12px 14px;
+      }
+
+      .hud h1 {
+        font-size: 14px;
+      }
+
+      .hud p,
+      .controls p,
+      .controls button {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+</head>
+<body>
+  <div class="hud">
+    <h1>F / Bloom Resonance</h1>
+    <p>Use image-sampled particles to rebuild the flower, then layer silk trails, smoke ribbons, micro glints, and music-reactive breathing so the scene feels closer to the reference video.</p>
+    <div class="badge">music reactive particle field</div>
+  </div>
+
+  <div class="controls">
+    <h2>normal_video soundtrack</h2>
+    <div class="control-row">
+      <button id="audio-toggle" type="button">Play Music</button>
+    </div>
+    <p id="audio-status">Click once to start the original soundtrack from <code>normal_video.mp4</code>.</p>
+  </div>
+
+  <video id="audio-source" src="normal_video.mp4" preload="auto" loop playsinline></video>
+
+  <script>
+    window.addEventListener("load", () => {
+      window.setTimeout(() => {
+        if (typeof window.p5 !== "undefined") {
+          return;
+        }
+
+        const notice = document.createElement("div");
+        notice.className = "notice";
+        notice.textContent = "This page needs a network connection to load p5.js. If you want, I can convert it into a fully offline local version next.";
+        document.body.appendChild(notice);
+      }, 1200);
+    });
+  </script>
+
+  <script>
+    const CONFIG = {
+      background: [4, 8, 18],
+      mouseRadius: 220,
+      mouseForce: 58,
+      desktopStep: 5,
+      mobileStep: 6,
+      minBrightness: 18,
+      maxParticles: 22000,
+      maxShapePoints: 9500,
+      maxContourPoints: 4600,
+      hazeCount: 170,
+      dustCount: 240,
+      ribbonCount: 10,
+      contourThreshold: 0.19,
+      subjectThreshold: 0.56
+    };
+
+    const audioState = {
+      ready: false,
+      active: false,
+      context: null,
+      analyser: null,
+      sourceNode: null,
+      data: null,
+      level: 0.12,
+      bass: 0.09,
+      mid: 0.11,
+      treble: 0.08,
+      pulse: 0.14
+    };
+
+    let flowerImg;
+    let particles = [];
+    let shapePoints = [];
+    let contourPoints = [];
+    let hazeNodes = [];
+    let dustParticles = [];
+    let baseShapeLayer = null;
+    let contourShapeLayer = null;
+    let layout = null;
+    let ready = false;
+    let intro = 0;
+
+    let audioSourceEl;
+    let audioButtonEl;
+    let audioStatusEl;
+
+    function preload() {
+      flowerImg = loadImage("F.jpg");
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      pixelDensity(min(window.devicePixelRatio || 1, 2));
+      colorMode(RGB, 255, 255, 255, 255);
+      noFill();
+      bindAudioControls();
+      rebuildScene();
+    }
+
+    function bindAudioControls() {
+      audioSourceEl = document.getElementById("audio-source");
+      audioButtonEl = document.getElementById("audio-toggle");
+      audioStatusEl = document.getElementById("audio-status");
+
+      audioSourceEl.volume = 0.88;
+      audioSourceEl.addEventListener("canplay", () => {
+        if (!audioState.active) {
+          setAudioStatus("Music ready. Click to play the original soundtrack from normal_video.mp4.");
+        }
+      });
+
+      audioSourceEl.addEventListener("play", () => {
+        audioState.active = true;
+        audioButtonEl.textContent = "Pause Music";
+        setAudioStatus("Soundtrack is playing. Particle motion now follows the music energy.");
+      });
+
+      audioSourceEl.addEventListener("pause", () => {
+        if (!audioSourceEl.ended) {
+          audioState.active = false;
+          audioButtonEl.textContent = "Play Music";
+          setAudioStatus("Music paused. The scene keeps breathing in a softer idle state.");
+        }
+      });
+
+      audioSourceEl.addEventListener("error", () => {
+        setAudioStatus("Music could not be loaded from normal_video.mp4.");
+      });
+
+      audioButtonEl.addEventListener("click", async () => {
+        await toggleAudioPlayback();
+      });
+    }
+
+    function setAudioStatus(text) {
+      audioStatusEl.textContent = text;
+    }
+
+    async function ensureAudioAnalyser() {
+      if (audioState.ready) {
+        return true;
+      }
+
+      const AudioContextRef = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextRef) {
+        setAudioStatus("This browser does not support Web Audio.");
+        return false;
+      }
+
+      audioState.context = new AudioContextRef();
+      audioState.analyser = audioState.context.createAnalyser();
+      audioState.analyser.fftSize = 256;
+      audioState.analyser.smoothingTimeConstant = 0.86;
+      audioState.data = new Uint8Array(audioState.analyser.frequencyBinCount);
+      audioState.sourceNode = audioState.context.createMediaElementSource(audioSourceEl);
+      audioState.sourceNode.connect(audioState.analyser);
+      audioState.analyser.connect(audioState.context.destination);
+      audioState.ready = true;
+      return true;
+    }
+
+    async function toggleAudioPlayback() {
+      const ok = await ensureAudioAnalyser();
+      if (!ok) {
+        return;
+      }
+
+      try {
+        if (audioState.context.state === "suspended") {
+          await audioState.context.resume();
+        }
+
+        if (audioSourceEl.paused) {
+          await audioSourceEl.play();
+        } else {
+          audioSourceEl.pause();
+        }
+      } catch (error) {
+        setAudioStatus("Music start was blocked. Click the button once again to allow playback.");
+      }
+    }
+
+    function rebuildScene() {
+      if (!flowerImg || !flowerImg.width) {
+        return;
+      }
+
+      randomSeed(11);
+      noiseSeed(11);
+      particles = [];
+      shapePoints = [];
+      contourPoints = [];
+      hazeNodes = [];
+      dustParticles = [];
+      baseShapeLayer = null;
+      contourShapeLayer = null;
+      layout = getLayout();
+      flowerImg.loadPixels();
+
+      const maxW = layout.drawW;
+      const maxH = layout.drawH;
+      const offsetX = layout.offsetX;
+      const offsetY = layout.offsetY;
+      const step = width < 760 ? CONFIG.mobileStep : CONFIG.desktopStep;
+      const sourceW = flowerImg.width;
+      const sourceH = flowerImg.height;
+      const scaleX = maxW / sourceW;
+      const scaleY = maxH / sourceH;
+      const centerX = layout.centerX;
+      const centerY = layout.centerY;
+
+      for (let y = 0; y < sourceH; y += step) {
+        for (let x = 0; x < sourceW; x += step) {
+          const index = (x + y * sourceW) * 4;
+          const r = flowerImg.pixels[index];
+          const g = flowerImg.pixels[index + 1];
+          const b = flowerImg.pixels[index + 2];
+          const brightness = r * 0.2126 + g * 0.7152 + b * 0.0722;
+          const maxChannel = max(r, g, b);
+          const minChannel = min(r, g, b);
+          const saturation = maxChannel - minChannel;
+          const nextX = min(x + step, sourceW - 1);
+          const nextY = min(y + step, sourceH - 1);
+          const rightIndex = (nextX + y * sourceW) * 4;
+          const downIndex = (x + nextY * sourceW) * 4;
+          const rightR = flowerImg.pixels[rightIndex];
+          const rightG = flowerImg.pixels[rightIndex + 1];
+          const rightB = flowerImg.pixels[rightIndex + 2];
+          const downR = flowerImg.pixels[downIndex];
+          const downG = flowerImg.pixels[downIndex + 1];
+          const downB = flowerImg.pixels[downIndex + 2];
+          const rightBrightness = rightR * 0.2126 + rightG * 0.7152 + rightB * 0.0722;
+          const downBrightness = downR * 0.2126 + downG * 0.7152 + downB * 0.0722;
+          const rightSaturation = max(rightR, rightG, rightB) - min(rightR, rightG, rightB);
+          const downSaturation = max(downR, downG, downB) - min(downR, downG, downB);
+          const edgeContrast = (
+            abs(brightness - rightBrightness) +
+            abs(brightness - downBrightness) +
+            abs(saturation - rightSaturation) * 0.42 +
+            abs(saturation - downSaturation) * 0.42
+          ) / 255;
+          const contourStrength = constrain(map(edgeContrast, 0.08, 0.62, 0, 1), 0, 1);
+          const gradX = rightBrightness - brightness;
+          const gradY = downBrightness - brightness;
+          const gradMag = max(0.0001, sqrt(gradX * gradX + gradY * gradY));
+          const tangentX = -gradY / gradMag;
+          const tangentY = gradX / gradMag;
+          const greenDominance = g - max(r, b);
+          const blueDominance = b - max(r, g);
+          const isStem = g > r * 0.88 && g > b * 0.82 && brightness > 20 && saturation > 12;
+          const isPetal = !isStem && brightness > 54 && (
+            saturation < 104 ||
+            (r > 108 && g > 96 && b > 112) ||
+            (brightness > 82 && maxChannel > 116)
+          );
+          const isSmoke = !isStem && !isPetal && blueDominance > -4 && brightness < 146 && saturation > 10;
+          const role = isPetal ? "petal" : isStem ? "stem" : isSmoke ? "smoke" : "ambient";
+          const subjectWeight = isPetal ? 1 : isStem ? 0.76 : isSmoke ? 0.16 : 0.36;
+
+          if (brightness < CONFIG.minBrightness && saturation < 12) {
+            continue;
+          }
+
+          const emphasis = constrain(
+            map(brightness, CONFIG.minBrightness, 220, 0, 0.88) +
+            map(saturation, 0, 115, 0, 0.42),
+            0,
+            1
+          );
+
+          if (emphasis < 0.1) {
+            continue;
+          }
+
+          if (emphasis < 0.26 && noise(x * 0.03, y * 0.03) < 0.52) {
+            continue;
+          }
+
+          if (role === "smoke" && emphasis < 0.42 && contourStrength < 0.24) {
+            continue;
+          }
+
+          const px = offsetX + x * scaleX;
+          const py = offsetY + y * scaleY;
+          const dx = px - centerX;
+          const dy = py - centerY;
+          const radial = sqrt(dx * dx + dy * dy) / layout.radius;
+          const edgeBias = constrain(1.22 - radial, 0, 1);
+          const energy = constrain(
+            map(brightness, CONFIG.minBrightness, 255, 0.08, 1) * 0.76 +
+            map(saturation, 0, 110, 0, 0.3) +
+            edgeBias * 0.08 +
+            contourStrength * 0.12 +
+            subjectWeight * 0.18,
+            0,
+            1
+          );
+          const gridX = floor(x / step);
+          const gridY = floor(y / step);
+          const sampleKey = gridX + gridY;
+
+          if (
+            subjectWeight >= CONFIG.subjectThreshold &&
+            emphasis > 0.16 &&
+            (sampleKey % 2 === 0 || energy > 0.58 || contourStrength > 0.28)
+          ) {
+            shapePoints.push({
+              x: px,
+              y: py,
+              r,
+              g,
+              b,
+              energy,
+              contourStrength,
+              role,
+              subjectWeight
+            });
+          }
+
+          if (
+            subjectWeight >= CONFIG.subjectThreshold &&
+            contourStrength > CONFIG.contourThreshold &&
+            (sampleKey % 3 !== 1 || contourStrength > 0.5)
+          ) {
+            contourPoints.push({
+              x: px,
+              y: py,
+              r,
+              g,
+              b,
+              energy,
+              contourStrength,
+              role,
+              subjectWeight,
+              tangentX,
+              tangentY
+            });
+          }
+
+          particles.push(
+            new PetalParticle({
+              x: px,
+              y: py,
+              r,
+              g,
+              b,
+              energy,
+              edgeBias,
+              radial,
+              contourStrength,
+              role,
+              subjectWeight,
+              accent: brightness > 170 || contourStrength > 0.26 || (saturation > 48 && energy > 0.58)
+            })
+          );
+        }
+      }
+
+      if (particles.length > CONFIG.maxParticles) {
+        particles = shuffle(particles, true).slice(0, CONFIG.maxParticles);
+      }
+      if (shapePoints.length > CONFIG.maxShapePoints) {
+        shapePoints = shuffle(shapePoints, true).slice(0, CONFIG.maxShapePoints);
+      }
+      if (contourPoints.length > CONFIG.maxContourPoints) {
+        contourPoints = shuffle(contourPoints, true).slice(0, CONFIG.maxContourPoints);
+      }
+
+      buildAtmosphere();
+      buildShapeLayers();
+      intro = 0;
+      ready = true;
+      background(CONFIG.background[0], CONFIG.background[1], CONFIG.background[2], 255);
+    }
+
+    function getLayout() {
+      const maxW = width * (width < 760 ? 0.88 : 0.58);
+      const maxH = height * 0.88;
+      const scale = min(maxW / flowerImg.width, maxH / flowerImg.height);
+      const drawW = flowerImg.width * scale;
+      const drawH = flowerImg.height * scale;
+      const offsetX = (width - drawW) * 0.52;
+      const offsetY = (height - drawH) * 0.5;
+
+      return {
+        drawW,
+        drawH,
+        offsetX,
+        offsetY,
+        centerX: offsetX + drawW * 0.5,
+        centerY: offsetY + drawH * 0.5,
+        radius: max(drawW, drawH) * 0.58
+      };
+    }
+
+    function buildAtmosphere() {
+      for (let i = 0; i < CONFIG.hazeCount; i += 1) {
+        hazeNodes.push({
+          angle: random(TAU),
+          ring: random(0.14, 0.98),
+          drift: random(0.28, 1.38),
+          offset: random(1000),
+          size: random(14, 42),
+          alpha: random(8, 24)
+        });
+      }
+
+      for (let i = 0; i < CONFIG.dustCount; i += 1) {
+        dustParticles.push(new DriftDustParticle());
+      }
+    }
+
+    function buildShapeLayers() {
+      baseShapeLayer = createGraphics(width, height);
+      contourShapeLayer = createGraphics(width, height);
+
+      baseShapeLayer.clear();
+      baseShapeLayer.noStroke();
+
+      for (const point of shapePoints) {
+        const isPetalPoint = point.role === "petal";
+        const alpha = (isPetalPoint ? 11 : 8) + point.energy * 20 + point.contourStrength * 14;
+        const glowSize = isPetalPoint
+          ? 1.8 + point.energy * 3.1 + point.contourStrength * 1.2
+          : 1.1 + point.energy * 2.0 + point.contourStrength * 0.7;
+
+        if (isPetalPoint) {
+          baseShapeLayer.fill(
+            min(point.r + 18, 255),
+            min(point.g + 18, 255),
+            min(point.b + 28, 255),
+            alpha
+          );
+          baseShapeLayer.circle(point.x, point.y, glowSize);
+        } else {
+          baseShapeLayer.fill(
+            min(point.r + 8, 255),
+            min(point.g + 12, 255),
+            min(point.b + 8, 255),
+            alpha * 0.8
+          );
+          baseShapeLayer.circle(point.x, point.y, glowSize * 0.9);
+        }
+
+        if (point.energy > 0.58 && isPetalPoint) {
+          baseShapeLayer.fill(
+            min(point.r + 24, 255),
+            min(point.g + 22, 255),
+            min(point.b + 34, 255),
+            4 + point.energy * 10
+          );
+          baseShapeLayer.circle(point.x, point.y, glowSize * 2.2);
+        }
+      }
+
+      contourShapeLayer.clear();
+      contourShapeLayer.noFill();
+
+      for (const point of contourPoints) {
+        const span = point.role === "petal"
+          ? 1.2 + point.contourStrength * 3.2
+          : 0.8 + point.contourStrength * 2.0;
+        contourShapeLayer.stroke(
+          min(point.r + 34, 255),
+          min(point.g + 30, 255),
+          min(point.b + 42, 255),
+          18 + point.contourStrength * 54
+        );
+        contourShapeLayer.strokeWeight(
+          point.role === "petal"
+            ? 0.6 + point.contourStrength * 1.45
+            : 0.45 + point.contourStrength * 0.9
+        );
+        contourShapeLayer.line(
+          point.x - point.tangentX * span,
+          point.y - point.tangentY * span,
+          point.x + point.tangentX * span,
+          point.y + point.tangentY * span
+        );
+
+        if (point.energy > 0.52) {
+          contourShapeLayer.stroke(
+            min(point.r + 48, 255),
+            min(point.g + 38, 255),
+            min(point.b + 54, 255),
+            7 + point.energy * 16
+          );
+          contourShapeLayer.strokeWeight(1.1 + point.contourStrength * 1.5);
+          contourShapeLayer.point(point.x, point.y);
+        }
+      }
+    }
+
+    function averageAudioRange(start, end) {
+      if (!audioState.data) {
+        return 0;
+      }
+
+      const upper = min(end, audioState.data.length);
+      let sum = 0;
+      for (let i = start; i < upper; i += 1) {
+        sum += audioState.data[i];
+      }
+
+      return upper > start ? sum / ((upper - start) * 255) : 0;
+    }
+
+    function updateAudioReactiveState() {
+      if (!audioState.analyser || audioSourceEl.paused) {
+        audioState.level = lerp(audioState.level, 0.12, 0.035);
+        audioState.bass = lerp(audioState.bass, 0.09, 0.04);
+        audioState.mid = lerp(audioState.mid, 0.11, 0.04);
+        audioState.treble = lerp(audioState.treble, 0.08, 0.04);
+        audioState.pulse = lerp(audioState.pulse, 0.14, 0.03);
+        return;
+      }
+
+      audioState.analyser.getByteFrequencyData(audioState.data);
+
+      const bass = averageAudioRange(0, 10);
+      const mid = averageAudioRange(10, 38);
+      const treble = averageAudioRange(38, 84);
+      const level = averageAudioRange(0, 96);
+
+      audioState.bass = lerp(audioState.bass, bass, 0.22);
+      audioState.mid = lerp(audioState.mid, mid, 0.16);
+      audioState.treble = lerp(audioState.treble, treble, 0.16);
+      audioState.level = lerp(audioState.level, level, 0.14);
+      audioState.pulse = max(audioState.pulse * 0.92, bass * 1.08 + level * 0.34);
+    }
+
+    class PetalParticle {
+      constructor({ x, y, r, g, b, energy, edgeBias, radial, contourStrength, role, subjectWeight, accent }) {
+        this.homeX = x;
+        this.homeY = y;
+        this.x = x + random(-26, 26);
+        this.y = y + random(-26, 26);
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.vx = 0;
+        this.vy = 0;
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.energy = energy;
+        this.edgeBias = edgeBias;
+        this.radial = radial;
+        this.contourStrength = contourStrength;
+        this.role = role;
+        this.subjectWeight = subjectWeight;
+        this.accent = accent;
+        this.seed = random(1000);
+        this.size = random(0.65, 1.35) + energy * 1.9;
+        this.shapeLock = constrain(
+          energy * 0.72 +
+          contourStrength * 0.76 +
+          subjectWeight * 0.42 +
+          (role === "petal" ? 0.22 : role === "stem" ? 0.16 : 0),
+          0.22,
+          1.26
+        );
+        this.mobility = constrain(
+          (1 - energy) * 0.82 +
+          edgeBias * 0.48 -
+          contourStrength * 0.18 -
+          subjectWeight * 0.18 +
+          (role === "smoke" ? 0.28 : 0),
+          0.1,
+          1.18
+        );
+        this.spark = random(0.4, 1.1);
+        this.glow = 0.5;
+        this.twinkle = 0.8;
+        this.velocityMag = 0;
+      }
+
+      update(t, introMix) {
+        this.lastX = this.x;
+        this.lastY = this.y;
+
+        const time = t * 0.001;
+        const awaken = 0.35 + introMix * 0.65;
+        const bassLift = 1 + audioState.bass * 1.5;
+        const midLift = 1 + audioState.mid * 0.85;
+        const trebleLift = 1 + audioState.treble * 0.6;
+        const flowA = noise(this.homeX * 0.0021, this.homeY * 0.0017, time * 0.18 + this.seed) * TAU * 2.7;
+        const flowB = noise(this.homeY * 0.0019 + 9, this.homeX * 0.0015 + 13, time * 0.14 + this.seed) * TAU * 2.1;
+        const breathing = sin(time * 1.34 + this.homeY * 0.014 + this.seed * 5.1);
+        const shimmer = sin(time * (2.0 + this.spark * 0.5) + this.seed * 14.0);
+        const pulse = sin(time * 0.94 + this.seed * 6.2 + this.radial * 6.5) * 0.5 + 0.5;
+        const micro = noise(this.homeX * 0.006, this.homeY * 0.006, time * 0.36 + this.seed) - 0.5;
+        const roleLock = this.role === "petal"
+          ? 0.76
+          : this.role === "stem"
+            ? 0.68
+            : this.role === "smoke"
+              ? 1.08
+              : 0.92;
+        const driftScale = max(
+          this.role === "smoke" ? 0.46 : 0.24,
+          (1 - this.shapeLock * 0.34 + audioState.level * 0.12) * roleLock
+        );
+
+        let targetX = this.homeX
+          + cos(flowA) * (5.4 + this.mobility * 5.4) * awaken * bassLift * driftScale
+          + sin(time * 1.03 + this.homeY * 0.018 + this.seed * 6.0) * (3.8 + this.edgeBias * 5.8) * awaken * midLift * driftScale
+          + cos(flowB) * (3.5 + (1 - this.radial) * 5.4) * awaken * driftScale
+          + micro * 11 * this.edgeBias * trebleLift * driftScale;
+
+        let targetY = this.homeY
+          + sin(flowA) * (7.6 + this.mobility * 6.4) * awaken * bassLift * driftScale
+          + breathing * (3.1 + this.edgeBias * 5.8) * awaken * midLift * driftScale
+          - (1 - this.energy) * (4.2 + pulse * 8.6 + audioState.bass * 12.0) * awaken * driftScale
+          - audioState.level * (1.6 + this.edgeBias * 4.6) * (0.7 + (1 - this.shapeLock) * 0.45);
+
+        if (this.role === "petal") {
+          targetX = lerp(targetX, this.homeX, 0.12 + this.subjectWeight * 0.08);
+          targetY = lerp(targetY, this.homeY, 0.08 + this.contourStrength * 0.07);
+        } else if (this.role === "stem") {
+          targetX = lerp(targetX, this.homeX, 0.26);
+          targetY = lerp(targetY, this.homeY - audioState.bass * 1.2, 0.18);
+        }
+
+        const mx = mouseX >= 0 && mouseX <= width ? mouseX : width * 0.5;
+        const my = mouseY >= 0 && mouseY <= height ? mouseY : height * 0.5;
+        const mdx = targetX - mx;
+        const mdy = targetY - my;
+        const distToMouse = sqrt(mdx * mdx + mdy * mdy);
+
+        if (distToMouse < CONFIG.mouseRadius) {
+          const force = pow(1 - distToMouse / CONFIG.mouseRadius, 2) * CONFIG.mouseForce;
+          const safeDist = max(12, distToMouse);
+          targetX += (mdx / safeDist) * force;
+          targetY += (mdy / safeDist) * force;
+        }
+
+        const settle = 0.072 + this.energy * 0.022 + this.contourStrength * 0.03 + audioState.mid * 0.022;
+        this.vx += (targetX - this.x) * settle * awaken;
+        this.vy += (targetY - this.y) * settle * awaken;
+        this.vx *= 0.84;
+        this.vy *= 0.84;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        this.velocityMag = sqrt(this.vx * this.vx + this.vy * this.vy);
+        this.glow = 0.48 + pulse * 0.38 + audioState.treble * 0.24;
+        this.twinkle = 0.76 + shimmer * 0.14 + audioState.level * 0.18;
+      }
+
+      draw() {
+        const trailAlpha = 4 + this.energy * 12 + audioState.level * 18;
+        stroke(
+          constrain(this.r * 0.88 + 18, 0, 255),
+          constrain(this.g * 0.9 + 20, 0, 255),
+          constrain(this.b * 0.96 + 28, 0, 255),
+          trailAlpha
+        );
+        strokeWeight(max(0.35, this.size * (this.role === "smoke" ? 0.42 : 0.5)));
+        line(this.lastX, this.lastY, this.x, this.y);
+
+        const coreAlpha = 18 + this.energy * 122 + audioState.level * 34;
+        stroke(
+          constrain(this.r * (0.92 + this.glow * 0.12) + 10, 0, 255),
+          constrain(this.g * (0.94 + this.glow * 0.1) + 12, 0, 255),
+          constrain(this.b * (0.97 + this.glow * 0.14) + 20, 0, 255),
+          coreAlpha
+        );
+        strokeWeight(this.size * this.twinkle);
+        point(this.x, this.y);
+
+        if (this.contourStrength > 0.22 && this.role !== "smoke") {
+          stroke(
+            min(this.r + 38, 255),
+            min(this.g + 34, 255),
+            min(this.b + 46, 255),
+            10 + this.contourStrength * 26 + audioState.treble * 18
+          );
+          strokeWeight(this.size * (1.4 + this.contourStrength * 1.2));
+          point(this.x, this.y);
+        }
+
+        if (this.accent) {
+          const glintAlpha = 10 + this.energy * 22 + audioState.treble * 34;
+          const glintOffset = 0.8 + this.velocityMag * 0.18;
+          stroke(
+            min(this.r + 32, 255),
+            min(this.g + 34, 255),
+            min(this.b + 44, 255),
+            glintAlpha
+          );
+          strokeWeight(this.size * (2.1 + this.glow * 1.5));
+          point(
+            this.x + cos(this.seed * TAU + frameCount * 0.02) * glintOffset,
+            this.y + sin(this.seed * TAU + frameCount * 0.02) * glintOffset
+          );
+        }
+      }
+    }
+
+    class DriftDustParticle {
+      constructor() {
+        this.seed = random(1000);
+        this.angle = random(TAU);
+        this.ring = random(0.18, 1.05);
+        this.speed = random(0.16, 0.72);
+        this.alpha = random(8, 26);
+        this.size = random(0.5, 1.8);
+        this.offset = random(1000);
+        this.tilt = random(-1, 1);
+        this.x = 0;
+        this.y = 0;
+      }
+
+      update(t) {
+        const time = t * 0.001;
+        const bassLift = 1 + audioState.bass * 0.7;
+        const orbit = this.angle + time * this.speed * bassLift;
+        const wobble = (noise(this.offset, time * 0.18) - 0.5) * 60;
+        const swirl = (noise(this.offset + 200, time * 0.22) - 0.5) * 80;
+        this.x = layout.centerX + cos(orbit) * layout.drawW * 0.28 * this.ring + wobble;
+        this.y = layout.centerY + sin(orbit * (1.12 + this.tilt * 0.08)) * layout.drawH * 0.36 * this.ring + swirl;
+      }
+
+      draw() {
+        stroke(
+          120 + audioState.treble * 44,
+          176 + audioState.mid * 28,
+          255,
+          this.alpha * (0.65 + audioState.treble * 1.2)
+        );
+        strokeWeight(this.size * (1 + audioState.level * 0.55));
+        point(this.x, this.y);
+      }
+    }
+
+    function draw() {
+      if (!ready) {
+        return;
+      }
+
+      updateAudioReactiveState();
+      intro = min(intro + 0.012, 1);
+      background(CONFIG.background[0], CONFIG.background[1], CONFIG.background[2], 32);
+
+      drawAura();
+      drawShapeFoundation();
+      drawVeils();
+      drawHaze();
+      drawContourHalo();
+      drawDustField();
+
+      push();
+      blendMode(SCREEN);
+      for (const particle of particles) {
+        particle.update(millis(), intro);
+        particle.draw();
+      }
+      pop();
+
+      drawBloomCore();
+    }
+
+    function drawAura() {
+      push();
+      noStroke();
+      const drift = sin(frameCount * 0.012) * 18;
+      const bassGlow = 0.7 + audioState.bass * 1.4 + audioState.pulse * 0.3;
+      fill(24, 50, 94, 24 + bassGlow * 18);
+      ellipse(layout.centerX, layout.centerY + drift * 0.16, layout.drawW * 0.94, layout.drawH * 1.02);
+      fill(112, 176, 255, 8 + audioState.level * 18);
+      ellipse(layout.centerX - layout.drawW * 0.04, layout.centerY - layout.drawH * 0.09, layout.drawW * 0.66, layout.drawW * 0.66);
+      fill(255, 206, 232, 8 + audioState.treble * 18);
+      ellipse(layout.centerX + layout.drawW * 0.03, layout.centerY - layout.drawH * 0.06, layout.drawW * 0.52, layout.drawW * 0.52);
+      pop();
+    }
+
+    function drawShapeFoundation() {
+      if (!baseShapeLayer) {
+        return;
+      }
+
+      push();
+      blendMode(SCREEN);
+      tint(255, 128 + audioState.level * 58 + audioState.bass * 28);
+      image(
+        baseShapeLayer,
+        sin(frameCount * 0.006 + audioState.mid * 1.8) * 1.2,
+        -audioState.bass * 2.8
+      );
+      pop();
+    }
+
+    function drawVeils() {
+      push();
+      blendMode(SCREEN);
+      noFill();
+
+      for (let i = 0; i < CONFIG.ribbonCount; i += 1) {
+        const blueTone = i % 2 === 0;
+        const alpha = blueTone
+          ? 10 + audioState.mid * 20
+          : 8 + audioState.treble * 16;
+
+        stroke(
+          blueTone ? 112 : 214,
+          blueTone ? 194 : 206,
+          255,
+          alpha
+        );
+        strokeWeight(0.55 + i * 0.12 + audioState.treble * 0.4);
+        beginShape();
+
+        for (let j = 0; j < 42; j += 1) {
+          const p = j / 41;
+          const vertical = layout.offsetY - 90 + p * (layout.drawH + 180);
+          const band = map(i, 0, CONFIG.ribbonCount - 1, -layout.drawW * 0.38, layout.drawW * 0.34);
+          const sway = sin(frameCount * 0.0095 + p * 9.2 + i * 0.92) * (20 + p * 52) * (1 + audioState.mid * 0.45);
+          const drift = (noise(i * 0.22, p * 1.18, frameCount * 0.0048) - 0.5) * (76 + p * 138);
+          const x = layout.centerX + band + sway + drift;
+          curveVertex(x, vertical);
+        }
+
+        endShape();
+      }
+
+      pop();
+    }
+
+    function drawHaze() {
+      push();
+      blendMode(SCREEN);
+      noStroke();
+
+      for (const node of hazeNodes) {
+        const t = frameCount * 0.0037 * node.drift + node.offset;
+        const ringX = cos(node.angle + t * 0.54) * layout.drawW * 0.22 * node.ring;
+        const ringY = sin(node.angle * 1.18 + t * 0.46) * layout.drawH * 0.34 * node.ring;
+        const musicSpread = 1 + audioState.level * 0.55 + audioState.bass * 0.2;
+        const mistX = layout.centerX + ringX + (noise(node.offset, t) - 0.5) * 150 * musicSpread;
+        const mistY = layout.centerY + ringY + (noise(node.offset + 300, t) - 0.5) * 190 * musicSpread;
+        const alpha = node.alpha * (0.62 + noise(node.offset + 600, t) * 0.78 + audioState.mid * 0.2);
+        const bloom = 1 + audioState.pulse * 0.24;
+
+        fill(106, 176, 255, alpha * 0.52);
+        ellipse(mistX, mistY, node.size * 2.4 * bloom, node.size * 1.45 * bloom);
+
+        fill(255, 210, 236, alpha * 0.2);
+        ellipse(mistX + 9, mistY - 7, node.size * 1.7 * bloom, node.size * 1.04 * bloom);
+      }
+
+      pop();
+    }
+
+    function drawContourHalo() {
+      if (!contourShapeLayer) {
+        return;
+      }
+
+      push();
+      blendMode(SCREEN);
+      tint(255, 122 + audioState.treble * 84 + audioState.level * 28);
+      image(
+        contourShapeLayer,
+        sin(frameCount * 0.01) * 0.7,
+        cos(frameCount * 0.008) * 0.5
+      );
+      pop();
+    }
+
+    function drawDustField() {
+      push();
+      blendMode(SCREEN);
+      for (const dust of dustParticles) {
+        dust.update(millis());
+        dust.draw();
+      }
+      pop();
+    }
+
+    function drawBloomCore() {
+      push();
+      blendMode(SCREEN);
+      noStroke();
+      const pulse = sin(frameCount * 0.028) * 0.5 + 0.5;
+      const bass = 1 + audioState.bass * 0.9 + audioState.pulse * 0.22;
+      fill(255, 226, 206, 8 + pulse * 7 + audioState.level * 10);
+      ellipse(layout.centerX - layout.drawW * 0.08, layout.centerY - layout.drawH * 0.02, layout.drawW * 0.24 * bass, layout.drawW * 0.24 * bass);
+      fill(255, 198, 230, 7 + pulse * 6 + audioState.treble * 10);
+      ellipse(layout.centerX + layout.drawW * 0.08, layout.centerY - layout.drawH * 0.06, layout.drawW * 0.19 * bass, layout.drawW * 0.19 * bass);
+      pop();
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+      rebuildScene();
+    }
+  </script>
+</body>
+</html>

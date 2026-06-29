@@ -1,0 +1,6 @@
+.preview-server.err.log
+.preview-server.out.log
+export_frames_tmp_*/
+F_flower_vertical_mobile.mp4
+*_preview*.mp4
+*_test*.mp4
